@@ -1,5 +1,9 @@
 import hashlib
 import json
+from uuid import uuid4
+from django.core import signing
+from django.http import Http404
+from django.db import transaction
 
 from django import forms
 from django.contrib import messages
@@ -33,7 +37,6 @@ def diagnostic(request, pk):
     course = get_object_or_404(Course, pk=pk, enrollments__student=student, enrollments__withdrawn_at__isnull=True, archived_at__isnull=True)
     stage = request.GET.get("stage", "diagnostic")
     if stage not in {"diagnostic", "followup"}:
-        from django.http import Http404
         raise Http404
     questions = list(course.diagnostic_questions.filter(stage=stage, status="published").order_by("pk"))
     payload = [
@@ -41,8 +44,9 @@ def diagnostic(request, pk):
         for q in questions
     ]
     version = hashlib.sha256(json.dumps(payload).encode("utf-8")).hexdigest()
-    form = forms.Form(request.POST if request.method == "POST" else None, initial={"quiz_version": version})
+    form = forms.Form(request.POST if request.method == "POST" else None, initial={"quiz_version": version, "attempt_token": signing.dumps({"student": student.pk, "course": course.pk, "stage": stage, "version": version, "nonce": uuid4().hex}, salt="quiz-submission")})
     form.fields["quiz_version"] = forms.CharField(widget=forms.HiddenInput)
+    form.fields["attempt_token"] = forms.CharField(required=False, widget=forms.HiddenInput)
     for question in questions:
         form.fields[str(question.pk)] = forms.ChoiceField(
             label=question.prompt,
@@ -57,12 +61,27 @@ def diagnostic(request, pk):
         messages.info(request, "Follow-up quiz is awaiting lecturer review.")
         return redirect("learning_path", pk=course.pk)
 
-    if questions and form.is_valid() and form.cleaned_data["quiz_version"] != version:
+    if stage == "followup" and not course.diagnostic_attempts.filter(student=student,stage="diagnostic",comparison_key=signature(course)).exists():
+        messages.info(request, "The quiz bank changed. Take the current diagnostic before its follow-up.")
+        return redirect("diagnostic", pk=course.pk)
+    if questions and request.method == "POST" and request.POST.get("quiz_version") != version:
         messages.error(request, "The quiz changed. Please try the updated questions.")
         from django.urls import reverse
         return redirect(reverse("diagnostic", args=[course.pk]) + "?stage=" + stage)
 
     if questions and form.is_bound and not form.errors:
+        submission_key = None
+        token = form.cleaned_data.get("attempt_token")
+        if token:
+            try:
+                claim = signing.loads(token, salt="quiz-submission", max_age=7200)
+                if any(claim.get(key) != value for key, value in {"student":student.pk,"course":course.pk,"stage":stage,"version":version}.items()):
+                    raise signing.BadSignature
+                submission_key = hashlib.sha256(token.encode()).hexdigest()
+            except signing.BadSignature:
+                form.add_error(None, "This quiz session expired or changed. Reload the quiz before submitting.")
+        if form.errors:
+            return render(request, "assessments/diagnostic.html", {"course":course,"form":form,"has_questions":True,"stage":stage})
         results = {}
         feedback = []
         for question in questions:
@@ -79,7 +98,7 @@ def diagnostic(request, pk):
                 })
         first_coverage, followup_coverage = coverage(course)
         comparison_identity = signature(course) if first_coverage and first_coverage == followup_coverage else ""
-        DiagnosticAttempt.objects.create(
+        attempt_data = dict(
             course=course, student=student, results=results, quiz_version=version,
             stage=stage, comparison_key=(
                 comparison_identity
@@ -90,15 +109,26 @@ def diagnostic(request, pk):
                 for q in questions
             ],
         )
+        if submission_key:
+            with transaction.atomic():
+                saved, _ = DiagnosticAttempt.objects.get_or_create(submission_key=submission_key, defaults=attempt_data)
+        else:
+            saved = DiagnosticAttempt.objects.create(**attempt_data)
         from django.urls import reverse
-        return redirect(reverse("diagnostic", args=[course.pk]) + "?stage=" + stage)
+        return redirect(reverse("diagnostic", args=[course.pk]) + "?stage=" + stage + "&result=" + str(saved.pk))
 
     attempts = list(course.diagnostic_attempts.filter(student=student).order_by("-pk")[:10])
-    latest = attempts[0] if attempts else None
+    latest = next((attempt for attempt in attempts if attempt.stage == stage), None)
+    show_result = False
+    if request.GET.get("result"):
+        if not request.GET["result"].isdecimal() or len(request.GET["result"]) > 18:
+            raise Http404
+        latest = get_object_or_404(course.diagnostic_attempts, pk=request.GET["result"], student=student, stage=stage)
+        show_result = True
     review_lessons = diagnostic_reviews(student, course=course)
     return render(request, "assessments/diagnostic.html", {
         "course": course, "form": form, "latest": latest, "has_questions": bool(questions),
-        "attempts": attempts, "review_lessons": review_lessons, "stage": stage,
+        "show_result": show_result, "attempts": attempts, "review_lessons": review_lessons, "stage": stage,
         "plan": topic_plan(student, course),
         "has_followup": approved(course),
     })

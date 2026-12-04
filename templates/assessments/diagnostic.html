@@ -44,7 +44,7 @@
         </ul>
     </details>
     {% endif %}
-    {% if has_questions %}
+    {% if show_result %}<p><a class="button" href="{% url 'dashboard' %}?section=recommended">Continue to my learning plan</a> <a href="?stage={{ stage }}">Start another attempt</a></p>{% elif has_questions %}
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}

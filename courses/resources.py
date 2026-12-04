@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
@@ -78,6 +78,8 @@ def resources(request, pk, resource_id=None):
 @login_required
 @require_http_methods(["GET", "POST"])
 def resource_detail(request, pk, download=False):
+    if download and request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
     items = LearningResource.objects.filter(course__in=available_courses(request.user)).select_related("course")
     if request.user.role == "student":
         items = items.filter(status="published")
@@ -88,8 +90,9 @@ def resource_detail(request, pk, download=False):
         if not created and request.method == "GET":
             ResourceProgress.objects.filter(pk=progress.pk).update(last_opened_at=timezone.now())
         if request.method == "POST":
-            progress.completed_at = timezone.now()
-            progress.save(update_fields=["completed_at", "last_opened_at"])
+            if progress.completed_at is None:
+                progress.completed_at = timezone.now()
+                progress.save(update_fields=["completed_at", "last_opened_at"])
             messages.success(request, "Resource marked complete. Your latest quiz determines the next recommendation.")
             return redirect(reverse("dashboard") + "?section=recommended")
     elif request.method == "POST":

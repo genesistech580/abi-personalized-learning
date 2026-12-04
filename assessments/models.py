@@ -57,6 +57,8 @@ class DiagnosticQuestion(models.Model):
 
 
 class DiagnosticAttempt(models.Model):
+    submission_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
+
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="diagnostic_attempts")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="diagnostic_attempts")
     results = models.JSONField()

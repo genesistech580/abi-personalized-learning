@@ -8,7 +8,7 @@
             </div>
         </div>
         {% if joined or course.enrolled %}
-        <a href="{% url 'learning_path' course.pk %}">Open lessons</a>
+        <a href="{% url 'course_journey' course.pk %}">Open course</a>
         {% else %}
         <form method="post" action="{% url 'enroll_course' course.pk %}">
             {% csrf_token %}

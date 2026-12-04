@@ -1,0 +1,59 @@
+import re
+from django.test import TestCase
+from django.urls import reverse
+from accounts.models import User
+from courses.models import Course,Enrollment,LearningResource,ResourceProgress
+from assessments.models import DiagnosticQuestion,DiagnosticAttempt
+from assessments.publishing import signature
+
+class ProfessionalJourneyTests(TestCase):
+    def setUp(self):
+        self.teacher=User.objects.create_user("journey-teacher",role="lecturer")
+        self.student=User.objects.create_user("journey-student")
+        self.course=Course.objects.create(code="JOURNEY",title="DSA",lecturer=self.teacher)
+        Enrollment.objects.create(course=self.course,student=self.student)
+        for stage in ["diagnostic","followup"]:
+            DiagnosticQuestion.objects.create(course=self.course,stage=stage,topic="Arrays",prompt=stage,option_a="One",option_b="Two",option_c="Three",correct="A")
+        self.course.quiz_approval=signature(self.course);self.course.save()
+        self.client.force_login(self.student)
+
+    def answer(self,stage):
+        url=reverse("diagnostic",args=[self.course.pk])+"?stage="+stage
+        page=self.client.get(url)
+        data={name:re.search(('name="'+name+'" value="([^\"]+)"').encode(),page.content)[1].decode() for name in ["quiz_version","attempt_token"]}
+        data[str(self.course.diagnostic_questions.get(stage=stage).pk)]="A"
+        return url,data
+
+    def test_full_path_results_replay_study_followup_and_updated_plan(self):
+        journey=reverse("course_journey",args=[self.course.pk])
+        self.assertContains(self.client.get(journey),"Take diagnostic quiz")
+        url,data=self.answer("diagnostic")
+        response=self.client.post(url,data)
+        self.client.post(url,data)
+        self.assertEqual(DiagnosticAttempt.objects.count(),1)
+        page=self.client.get(response.url)
+        self.assertNotContains(page,'name="attempt_token"')
+        self.assertContains(page,"Continue to my learning plan")
+        resource=LearningResource.objects.create(course=self.course,title="Array work",topic="Arrays",difficulty="advanced",kind="practice",status="published",content="Practise.")
+        self.client.get(reverse("resource_detail",args=[resource.pk]))
+        self.client.post(reverse("resource_detail",args=[resource.pk]))
+        before=ResourceProgress.objects.get(student=self.student,resource=resource).completed_at
+        self.client.post(reverse("resource_detail",args=[resource.pk]))
+        self.assertEqual(before,ResourceProgress.objects.get(student=self.student,resource=resource).completed_at)
+        self.assertContains(self.client.get(journey),"Take follow-up quiz")
+        url,data=self.answer("followup");self.client.post(url,data)
+        self.assertContains(self.client.get('/?section=performance'),"percentage points")
+        self.assertEqual(DiagnosticAttempt.objects.count(),2)
+
+    def test_result_id_is_private_and_malformed_ids_are_404(self):
+        url,data=self.answer("diagnostic");response=self.client.post(url,data)
+        other=User.objects.create_user("journey-other")
+        Enrollment.objects.create(student=other,course=self.course)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(response.url).status_code,404)
+        self.assertEqual(self.client.get(url+"&result=invalid").status_code,404)
+
+    def test_expired_or_altered_quiz_token_does_not_save(self):
+        url,data=self.answer("diagnostic");data["attempt_token"]+="altered"
+        self.assertEqual(self.client.post(url,data).status_code,200)
+        self.assertFalse(DiagnosticAttempt.objects.exists())
