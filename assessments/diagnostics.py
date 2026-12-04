@@ -129,7 +129,7 @@ def diagnostic(request, pk):
     return render(request, "assessments/diagnostic.html", {
         "course": course, "form": form, "latest": latest, "has_questions": bool(questions),
         "show_result": show_result, "attempts": attempts, "review_lessons": review_lessons, "stage": stage,
-        "plan": topic_plan(student, course),
+        "plan": topic_plan(student, course, through=latest.pk) if latest else topic_plan(student, course),
         "has_followup": approved(course),
     })
 
