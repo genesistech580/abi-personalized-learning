@@ -4,7 +4,7 @@
     <h1>{% if stage == "followup" %}Follow-up quiz{% else %}Diagnostic quiz{% endif %}</h1>
     <p>{{ course.title }}</p>
     {% if latest %}
-    <p><a class="button" href="{% url 'dashboard' %}?section=recommended">Open updated learning plan</a></p>
+    <p><a class="button" href="{% url 'dashboard' %}?section=recommended">View analysis, learning needs and recommendations</a></p>
     <h2>Latest result · {{ latest.correct_count }}/{{ latest.question_count }}</h2>
     <ul class="dashboard-roster">
         {% for topic in plan.topics %}

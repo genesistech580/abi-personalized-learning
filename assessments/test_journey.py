@@ -82,3 +82,15 @@ class ProfessionalJourneyTests(TestCase):
         page = self.client.get(reverse("course_journey", args=[self.course.pk]))
         self.assertEqual(page.context["next_action"], "Open my learning plan")
         self.assertFalse(dict(page.context["steps"])["Study and practice"])
+
+    def test_analysis_and_remaining_stages_are_visible_after_diagnostic(self):
+        url, data = self.answer("diagnostic")
+        self.client.post(url, data)
+        page = self.client.get('/?section=recommended')
+        for label in ["Performance analysis / AI component", "Identified learning needs",
+                      "Score and activity rules", "Recommended learning materials and activities",
+                      "Follow-up assessment and performance comparison"]:
+            self.assertContains(page, label)
+        self.assertNotContains(page, "Predicted follow-up:")
+        journey = self.client.get(reverse("course_journey", args=[self.course.pk]))
+        self.assertContains(journey, "View performance analysis and learning needs")

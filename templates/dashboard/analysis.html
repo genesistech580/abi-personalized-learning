@@ -1,0 +1,10 @@
+<section aria-labelledby="analysis-{{ plan.course.pk }}">
+<h3 id="analysis-{{ plan.course.pk }}">Performance analysis / AI component</h3>
+<p>{{ plan.attempt.get_stage_display }} · {{ plan.attempt.submitted_at|date:"M j, Y H:i" }} · {{ plan.attempt.correct_count }}/{{ plan.attempt.question_count }} correct</p>
+<p><strong>Analysis method:</strong> {{ plan.engine }}</p>
+{% if plan.engine == "Validated decision tree" %}<p class="muted">An evaluated model helps prioritize support. Predictions do not change your marks.</p>{% else %}<p class="muted">Score and study-activity rules are active. The trained model is used only when it passes the evidence checks.</p>{% endif %}
+<h3>Identified learning needs</h3>
+<ul class="dashboard-roster">
+{% for topic in plan.topics %}<li><div><strong>{{ topic.name }}</strong><p>{{ topic.score|floatformat:0 }}% · {{ topic.category }}</p><p>{{ topic.advice }}</p>{% if topic.predicted_score is not None %}<p class="muted">Predicted follow-up: {{ topic.predicted_score|floatformat:0 }}% (estimate)</p>{% endif %}</div></li>{% empty %}<li>No scored topics are available for this attempt.</li>{% endfor %}
+</ul>
+</section>

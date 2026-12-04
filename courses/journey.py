@@ -38,9 +38,13 @@ def journey(request, pk):
         url = reverse("diagnostic", args=[pk]) + "?stage=followup"
     steps = [
         ("Diagnostic quiz", current_diagnostic),
-        ("Results and learning plan", current_diagnostic),
+        ("Assessment results", current_diagnostic),
+        ("Performance analysis / AI component", current_diagnostic),
+        ("Identification of learning needs", current_diagnostic),
+        ("Personalized recommendations", current_diagnostic),
         ("Study and practice", current_diagnostic and studied),
-        ("Follow-up and comparison", compared),
+        ("Follow-up assessment", compared),
+        ("Performance comparison", compared),
         ("Updated learning plan", compared),
     ]
     return render(request, "courses/journey.html", {
