@@ -21,7 +21,7 @@ def eligible_rows(course):
     first, rows = {}, []
     for attempt in attempts:
         key=(attempt.student_id,attempt.comparison_key)
-        if attempt.stage=="diagnostic" and key not in first:
+        if attempt.stage=="diagnostic":
             first[key]=attempt
         elif attempt.stage=="followup" and key in first:
             baseline=first.pop(key)

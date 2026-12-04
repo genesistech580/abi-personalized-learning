@@ -53,6 +53,14 @@ class AdaptiveLearningTests(TestCase):
         self.assertEqual(topic["category"],"Good")
         self.assertEqual(topic["resources"][0]["item"].difficulty,"intermediate")
 
+    def test_comparison_uses_latest_matching_diagnostic(self):
+        self.attempt(self.student, {"Arrays": {"correct": 2, "total": 10}})
+        self.attempt(self.student, {"Arrays": {"correct": 6, "total": 10}})
+        self.attempt(self.student, {"Arrays": {"correct": 8, "total": 10}}, "followup")
+        topic = topic_plan(self.student, self.course)["topics"][0]
+        self.assertEqual(topic["previous"], 60)
+        self.assertEqual(topic["change"], 20)
+
     def test_unmatched_versions_do_not_claim_improvement(self):
         self.attempt(self.student,{"Arrays":{"correct":4,"total":10}},key="old")
         self.attempt(self.student,{"Arrays":{"correct":9,"total":10}},"followup",key="new")

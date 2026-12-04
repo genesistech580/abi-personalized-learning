@@ -34,3 +34,19 @@ class TrainedTreeTests(TestCase):
             self.assertIsNone(model_for_plan(student,self.course,None))
         student.is_demo=True
         self.assertIsNone(model_for_plan(student,self.course,None))
+
+    def test_training_pairs_followup_with_most_recent_diagnostic(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from dashboard.models import ResearchConsent
+        from assessments.models import DiagnosticAttempt
+        from recommendations.trained import eligible_rows
+        learner = User.objects.create_user("consenting-learner")
+        ResearchConsent.objects.create(student=learner, consented_at=timezone.now()-timedelta(days=1))
+        for stage, score in [("diagnostic", 20), ("diagnostic", 60), ("followup", 80)]:
+            DiagnosticAttempt.objects.create(student=learner, course=self.course, stage=stage,
+                comparison_key="same-version", results={"Arrays": {"correct": score, "total": 100}})
+        rows = eligible_rows(self.course)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["x"][0], 60)
+        self.assertEqual(rows[0]["y"], 80)

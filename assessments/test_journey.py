@@ -57,3 +57,28 @@ class ProfessionalJourneyTests(TestCase):
         url,data=self.answer("diagnostic");data["attempt_token"]+="altered"
         self.assertEqual(self.client.post(url,data).status_code,200)
         self.assertFalse(DiagnosticAttempt.objects.exists())
+
+    def test_changed_questions_require_current_diagnostic_for_followup(self):
+        from recommendations.plans import topic_plan
+        url, data = self.answer("diagnostic")
+        self.client.post(url, data)
+        question = self.course.diagnostic_questions.filter(stage="diagnostic").first()
+        question.prompt = "Updated question"
+        question.save()
+        self.course.quiz_approval = signature(self.course)
+        self.course.save()
+        plan = topic_plan(self.student, self.course)
+        self.assertTrue(plan["content_changed"])
+        self.assertFalse(plan["followup_ready"])
+        self.assertContains(self.client.get(reverse("course_journey", args=[self.course.pk])), "Take diagnostic quiz")
+
+    def test_old_completion_does_not_complete_new_study_cycle(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        resource = LearningResource.objects.create(course=self.course, title="Old study", topic="Arrays", content="Notes", status="published")
+        ResourceProgress.objects.create(student=self.student, resource=resource, completed_at=timezone.now()-timedelta(days=1))
+        url, data = self.answer("diagnostic")
+        self.client.post(url, data)
+        page = self.client.get(reverse("course_journey", args=[self.course.pk]))
+        self.assertEqual(page.context["next_action"], "Open my learning plan")
+        self.assertFalse(dict(page.context["steps"])["Study and practice"])

@@ -1,6 +1,6 @@
 """Transparent topic-level recommendations from the agreed five performance bands."""
 from assessments.models import DiagnosticAttempt
-from assessments.publishing import approved
+from assessments.publishing import approved, signature
 from courses.models import LearningResource, ResourceProgress
 
 # Initial supervisor-reviewable thresholds from the supplied workflow.
@@ -35,9 +35,10 @@ def topic_plan(student, course, through=None):
     if not history:
         return {"course": course, "topics": [], "needs_diagnostic": True, "followup_ready": False}
     latest = history[-1]
+    current_key = signature(course)
     from .trained import model_for_plan, predict
-    model = None if through is not None else model_for_plan(student, course, latest)
-    first = next((attempt for attempt in history if latest.comparison_key and attempt.comparison_key == latest.comparison_key and attempt.stage == "diagnostic" and attempt.pk < latest.pk), None)
+    model = None if through is not None or latest.comparison_key != current_key else model_for_plan(student, course, latest)
+    first = next((attempt for attempt in reversed(history) if latest.comparison_key and attempt.comparison_key == latest.comparison_key and attempt.stage == "diagnostic" and attempt.pk < latest.pk), None)
     comparable = first if latest.stage == "followup" else None
     resources = list(course.resources.filter(status="published"))
     done = set(ResourceProgress.objects.filter(student=student, resource__course=course, completed_at__isnull=False).values_list("resource_id", flat=True))
@@ -87,7 +88,7 @@ def topic_plan(student, course, through=None):
             "resources": [{"item": item, "completed": item.pk in done} for item in matching], "lessons": lessons})
     topics.sort(key=lambda item: (item["predicted_score"] if item["predicted_score"] is not None else item["score"], item["name"].casefold()))
     return {"course": course, "topics": topics, "engine": "Validated decision tree" if model else "Score and activity rules", "attempt": latest, "attempt_count": len(history),
-            "needs_diagnostic": False, "followup_ready": approved(course) and any(attempt.stage == "diagnostic" for attempt in history)}
+            "content_changed": latest.comparison_key != current_key, "needs_diagnostic": False, "followup_ready": approved(course) and any(attempt.stage == "diagnostic" and attempt.comparison_key == current_key for attempt in history)}
 
 
 def learning_plans(student):

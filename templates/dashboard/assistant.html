@@ -15,27 +15,8 @@
 <section class="panel" id="guidance" aria-labelledby="guidance-title">
     {% if user.role == "student" %}
     <h2 id="guidance-title">Your next step · {{ course.title }}</h2>
-    {% if reviews %}
-    <p>Review these lessons before your next quiz attempt.</p>
-    <ul class="dashboard-roster">
-        {% for lesson, topic, result in reviews %}
-        <li><a href="{% url 'read_lesson' lesson.pk %}">Review {{ lesson.title }}</a><span>{{ topic }} · {{ result.correct }} of {{ result.total }} correct</span></li>
-        {% endfor %}
-    </ul>
-    <a class="button" href="{% url 'diagnostic' course.pk %}">Retake quiz</a>
-    {% elif has_quiz and not tried_quiz %}
-    <p>Take the diagnostic quiz to get recommendations based on your answers.</p>
-    <a class="button" href="{% url 'diagnostic' course.pk %}">Take diagnostic quiz</a>
-    {% elif next_lesson %}
-    <p>Your next unfinished lesson is <strong>{{ next_lesson.title }}</strong>.</p>
-    <a class="button" href="{% url 'read_lesson' next_lesson.pk %}">Continue {{ next_lesson.title }}</a>
-    {% elif has_quiz %}
-    <p>No review lessons are suggested for your latest result.</p>
-    <a class="button" href="{% url 'diagnostic' course.pk %}">Review quiz results</a>
-    {% else %}
-    <p>There are no unfinished lessons or diagnostic quizzes for this course.</p>
-    <a href="{% url 'learning_path' course.pk %}">Open course</a>
-    {% endif %}
+    <p>Your learning plan brings together results, recommended materials and follow-up assessment.</p>
+    <a class="button" href="{% url 'course_journey' course.pk %}">Continue course</a>
     {% else %}
     <h2 id="guidance-title">Teaching priorities · {{ course.title }}</h2>
     {% if review_topics %}
