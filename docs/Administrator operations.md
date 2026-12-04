@@ -101,3 +101,18 @@ unrelated courses are retained, and an audit event records the administrator and
 Archive remains available for closing access while retaining history. Lecturers cannot use
 the permanent-delete route. Existing private backups retain earlier snapshots until their
 retention period expires; live deletion does not erase historical backups immediately.
+
+## Trained performance analysis
+Evaluation now has Train and evaluate models. A bounded CART regression tree learns
+observed follow-up topic scores from score, previous change, prior attempts and resources
+completed before the prediction time. No rule-generated target labels or demo records
+are used. Only real active students with current consent and comparable quiz pairs enter
+training. Requirements are initial development thresholds: 15 learners, 60 topic pairs,
+30 training rows, 10 test rows and a >1 percentage-point MAE improvement over predicting
+the latest score unchanged. Later students are held out entirely; training outcomes must
+predate the earliest held-out baseline. Inference is restricted to new learners outside
+training/evaluation and current unchanged evidence. A revoked consent or changed dataset
+returns the plan to rules until retrained. Observed grades and performance bands are never
+overwritten by predicted scores. The tree can reorder topics and add foundational support.
+Models are stored as JSON, not executable pickle files. Train runs on deployment and may
+also be requested by an administrator. No active model is claimed when data are insufficient.

@@ -2,7 +2,7 @@
 <section class="panel" aria-labelledby="plan-{{ plan.course.pk }}"><h2 id="plan-{{ plan.course.pk }}">{{ plan.course.title }}{% if plan.demo_name %} · {{ plan.demo_name }}{% endif %}</h2>
 {% if plan.needs_diagnostic %}<p>Start with a diagnostic quiz to build your learning profile.</p><a class="button" href="{% url 'diagnostic' plan.course.pk %}">Take diagnostic quiz</a>
 {% else %}
-<p class="muted">Based on your latest {{ plan.attempt.stage }} result · {{ plan.attempt_count }} attempt{{ plan.attempt_count|pluralize }}. Recommendations update after each quiz.</p>
+<p class="muted">Recommendation method: {{ plan.engine }}</p><p class="muted">Based on your latest {{ plan.attempt.stage }} result · {{ plan.attempt_count }} attempt{{ plan.attempt_count|pluralize }}. Recommendations update after each quiz.</p>
 {% for topic in plan.topics %}<article class="topic-recommendation"><h3>{{ topic.name }} <span class="topic-score">{{ topic.score|floatformat:0 }}% · {{ topic.category }}</span></h3>
 <progress value="{{ topic.score }}" max="100" aria-label="{{ topic.name }} score"></progress>
 {% if topic.previous is not None %}<p>Diagnostic {{ topic.previous|floatformat:0 }}% → Follow-up {{ topic.score|floatformat:0 }}% · {{ topic.change|floatformat:1 }} percentage points</p>{% endif %}

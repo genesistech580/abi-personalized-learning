@@ -21,6 +21,7 @@ tar -xzf "$HOME/abi-release.tar.gz" -C .
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python manage.py check --settings=config.hosting
 .venv/bin/python manage.py migrate --noinput --settings=config.hosting
+.venv/bin/python manage.py train_performance --settings=config.hosting
 .venv/bin/python manage.py optimize_photos --settings=config.hosting
 .venv/bin/python manage.py collectstatic --noinput --settings=config.hosting
 .venv/bin/python manage.py backup_system --settings=config.hosting

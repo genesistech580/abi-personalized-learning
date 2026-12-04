@@ -427,6 +427,12 @@ def research_model_metrics(data):
 
 @administrator
 def evaluation(request):
+    if request.method == 'POST':
+        from recommendations.trained import train_course
+        for course in Course.objects.filter(archived_at=None):
+            train_course(course)
+        messages.success(request, 'Model training and held-out evaluation completed. Only qualifying models can influence new learners.')
+        return redirect('admin_evaluation')
     form = Filters(request.GET)
     form.fields.pop('q')
     form.fields.pop('status')
@@ -447,5 +453,7 @@ def evaluation(request):
     changes = [row['change'] for row in rows if row['change'] is not None]
     context = {'title': 'Evaluation', 'form': form, 'pair_count': len(changes), 'change': sum(changes) / len(changes) if changes else None, 'participants': len({row['participant'] for row in rows})}
     context['model_metrics'] = research_model_metrics(form.cleaned_data) if valid else []
+    from recommendations.models import TrainedPerformanceModel
+    context['trained_models'] = TrainedPerformanceModel.objects.select_related('course')
     context.update(paged(request, rows))
     return render(request, 'dashboard/admin_evaluation.html', context)

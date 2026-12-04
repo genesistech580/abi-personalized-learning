@@ -35,6 +35,8 @@ def topic_plan(student, course, through=None):
     if not history:
         return {"course": course, "topics": [], "needs_diagnostic": True, "followup_ready": False}
     latest = history[-1]
+    from .trained import model_for_plan, predict
+    model = None if through is not None else model_for_plan(student, course, latest)
     first = next((attempt for attempt in history if latest.comparison_key and attempt.comparison_key == latest.comparison_key and attempt.stage == "diagnostic" and attempt.pk < latest.pk), None)
     comparable = first if latest.stage == "followup" else None
     resources = list(course.resources.filter(status="published"))
@@ -59,6 +61,16 @@ def topic_plan(student, course, through=None):
                 reason = "Repeated results remain below 70%; extra foundational support has been added."
                 extra = [item for item in resources if normalize(item.topic) == normalize(name) and item.difficulty == "foundation" and item.kind in {"example", "practice"} and item not in matching]
                 matching.extend(extra[:2])
+        predicted_score = None
+        if model:
+            previous_attempts=[a for a in history[:-1] if a.comparison_key==latest.comparison_key and name in a.results and a.results[name]["total"]]
+            previous_score=100*previous_attempts[-1].results[name]["correct"]/previous_attempts[-1].results[name]["total"] if previous_attempts else band["score"]
+            completed_before=ResourceProgress.objects.filter(student=student,resource__course=course,resource__topic__iexact=name,completed_at__lte=latest.submitted_at).count()
+            predicted_score=predict(model.tree,[band["score"],band["score"]-previous_score,len(previous_attempts),completed_before])
+            if predicted_score<70:
+                extra=[item for item in resources if normalize(item.topic)==normalize(name) and item.difficulty=="foundation" and item.kind in {"example","practice"} and item not in matching]
+                matching.extend(extra[:2])
+            reason += " A validated trained tree helps prioritize this topic; predicted follow-up score is not a grade."
         matching.sort(key=lambda item: (item.pk in done, item.difficulty != band["difficulty"], priority.get(item.kind, 4)))
         target = [item for item in matching if item.difficulty == band["difficulty"]]
         all_done = bool(target) and all(item.pk in done for item in target)
@@ -71,10 +83,10 @@ def topic_plan(student, course, through=None):
         lessons = list(course.lessons.filter(status="published", diagnostic_questions__topic__iexact=name).distinct()) if not matching else []
         topics.append({"name": name, **band, "previous": prior_score,
             "change": band["score"] - prior_score if prior_score is not None else None,
-            "reason": reason, "all_done": all_done, "series": chart_points, "chart_line": chart_line,
+            "predicted_score": predicted_score, "reason": reason, "all_done": all_done, "series": chart_points, "chart_line": chart_line,
             "resources": [{"item": item, "completed": item.pk in done} for item in matching], "lessons": lessons})
-    topics.sort(key=lambda item: (item["score"], item["name"].casefold()))
-    return {"course": course, "topics": topics, "attempt": latest, "attempt_count": len(history),
+    topics.sort(key=lambda item: (item["predicted_score"] if item["predicted_score"] is not None else item["score"], item["name"].casefold()))
+    return {"course": course, "topics": topics, "engine": "Validated decision tree" if model else "Score and activity rules", "attempt": latest, "attempt_count": len(history),
             "needs_diagnostic": False, "followup_ready": approved(course) and any(attempt.stage == "diagnostic" for attempt in history)}
 
 
