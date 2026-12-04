@@ -12,9 +12,9 @@
         {% endfor %}
     </ul>
     {% endif %}
-    {% if latest.question_feedback %}
+    {% if safe_feedback %}
     <h2>Review</h2>
-    {% for item in latest.question_feedback %}
+    {% for item in safe_feedback %}
     <details>
         <summary>{{ item.prompt }}</summary>
         {% if item.explanation %}<p>{{ item.explanation }}</p>{% endif %}

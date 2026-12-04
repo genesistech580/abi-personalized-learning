@@ -126,9 +126,11 @@ def diagnostic(request, pk):
         latest = get_object_or_404(course.diagnostic_attempts, pk=request.GET["result"], student=student, stage=stage)
         show_result = True
     review_lessons = diagnostic_reviews(student, course=course)
+    visible_lessons = set(course.lessons.filter(status="published").values_list("pk", flat=True))
+    safe_feedback = [{**item, "lesson_id": item.get("lesson_id") if item.get("lesson_id") in visible_lessons else None} for item in (latest.question_feedback if latest else [])]
     return render(request, "assessments/diagnostic.html", {
         "course": course, "form": form, "latest": latest, "has_questions": bool(questions),
-        "show_result": show_result, "attempts": attempts, "review_lessons": review_lessons, "stage": stage,
+        "safe_feedback": safe_feedback, "show_result": show_result, "attempts": attempts, "review_lessons": review_lessons, "stage": stage,
         "plan": topic_plan(student, course, through=latest.pk) if latest else topic_plan(student, course),
         "has_followup": approved(course),
     })
