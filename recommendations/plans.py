@@ -1,6 +1,6 @@
 """Transparent topic-level recommendations from the agreed five performance bands."""
 from assessments.models import DiagnosticAttempt
-from assessments.publishing import approved, signature
+from assessments.publishing import approved, comparison_signature
 from courses.models import LearningResource, ResourceProgress
 
 # Initial supervisor-reviewable thresholds from the supplied workflow.
@@ -35,7 +35,7 @@ def topic_plan(student, course, through=None):
     if not history:
         return {"course": course, "topics": [], "needs_diagnostic": True, "followup_ready": False}
     latest = history[-1]
-    current_key = signature(course)
+    current_key = comparison_signature(course)
     from .trained import model_for_plan, predict
     model = None if through is not None or latest.comparison_key != current_key else model_for_plan(student, course, latest)
     first = next((attempt for attempt in reversed(history) if latest.comparison_key and attempt.comparison_key == latest.comparison_key and attempt.stage == "diagnostic" and attempt.pk < latest.pk), None)

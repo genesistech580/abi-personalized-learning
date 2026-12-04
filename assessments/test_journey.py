@@ -94,3 +94,32 @@ class ProfessionalJourneyTests(TestCase):
         self.assertNotContains(page, "Predicted follow-up:")
         journey = self.client.get(reverse("course_journey", args=[self.course.pk]))
         self.assertContains(journey, "View performance analysis and learning needs")
+
+    def test_quiz_caps_at_25_with_balanced_topics_and_correct_scoring(self):
+        from collections import Counter
+        from assessments.publishing import quiz_questions, comparison_signature
+        self.course.diagnostic_questions.all().delete()
+        for stage in ("diagnostic", "followup"):
+            for topic in ("Arrays", "Lists", "Stacks", "Queues", "Sorting"):
+                for number in range(10):
+                    DiagnosticQuestion.objects.create(course=self.course, stage=stage, topic=topic,
+                        prompt=f"{topic} {number}", option_a="A", option_b="B", option_c="C", correct="A")
+        self.course.quiz_approval = signature(self.course)
+        self.course.save()
+        selected = quiz_questions(self.course, "diagnostic")
+        self.assertEqual(len(selected), 25)
+        self.assertEqual(set(Counter(q.topic for q in selected).values()), {5})
+        self.assertEqual(Counter(q.topic for q in selected), Counter(q.topic for q in quiz_questions(self.course, "followup")))
+        self.assertNotEqual(signature(self.course), comparison_signature(self.course))
+        url = reverse("diagnostic", args=[self.course.pk])
+        page = self.client.get(url)
+        data = {name: re.search(('name="'+name+'" value="([^\"]+)"').encode(), page.content)[1].decode()
+                for name in ("quiz_version", "attempt_token")}
+        data.update({str(q.pk): "A" for q in selected})
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        attempt = DiagnosticAttempt.objects.get()
+        self.assertEqual(attempt.question_count, 25)
+        self.assertEqual(attempt.correct_count, 25)
+        self.assertEqual(attempt.comparison_key, comparison_signature(self.course))
+        self.assertEqual(self.client.get(url+"?stage=followup").status_code, 200)
+        self.assertEqual(self.course.diagnostic_questions.count(), 100)

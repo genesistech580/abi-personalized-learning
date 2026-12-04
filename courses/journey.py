@@ -5,7 +5,7 @@ from django.urls import reverse
 from .resources import available_courses
 from .models import ResourceProgress, LessonCompletion
 from recommendations.plans import topic_plan
-from assessments.publishing import signature
+from assessments.publishing import comparison_signature
 
 
 @login_required
@@ -16,7 +16,7 @@ def journey(request, pk):
     plan = topic_plan(request.user, course)
     latest = plan.get("attempt")
     diagnostic = course.diagnostic_attempts.filter(student=request.user, stage="diagnostic").last()
-    current_diagnostic = bool(diagnostic and diagnostic.comparison_key == signature(course))
+    current_diagnostic = bool(diagnostic and diagnostic.comparison_key == comparison_signature(course))
     studied = False
     if diagnostic:
         studied = ResourceProgress.objects.filter(

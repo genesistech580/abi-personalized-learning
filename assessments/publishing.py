@@ -20,3 +20,32 @@ def coverage(course):
 def approved(course):
     first, followup = coverage(course)
     return bool(first and first == followup and course.quiz_approval == signature(course))
+
+
+QUIZ_QUESTION_LIMIT = 25
+
+
+def quiz_questions(course, stage):
+    """Stable, topic-balanced selection; keep the full bank for authoring/history."""
+    from collections import deque
+    groups = {}
+    for question in course.diagnostic_questions.filter(stage=stage, status="published").order_by("pk"):
+        groups.setdefault(question.topic, deque()).append(question)
+    selected = []
+    while groups and len(selected) < QUIZ_QUESTION_LIMIT:
+        for topic in sorted(list(groups), key=str.casefold):
+            selected.append(groups[topic].popleft())
+            if not groups[topic]:
+                del groups[topic]
+            if len(selected) == QUIZ_QUESTION_LIMIT:
+                break
+    return selected
+
+
+def comparison_signature(course):
+    """Do not compare the shortened assessment with earlier full-bank attempts."""
+    bank = signature(course)
+    if any(course.diagnostic_questions.filter(stage=stage, status="published").count() > QUIZ_QUESTION_LIMIT
+           for stage in ("diagnostic", "followup")):
+        return hashlib.sha256(("balanced-25-v1:" + bank).encode()).hexdigest()
+    return bank

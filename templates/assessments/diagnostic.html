@@ -45,6 +45,7 @@
     </details>
     {% endif %}
     {% if show_result %}<p><a class="button" href="{% url 'dashboard' %}?section=recommended">Continue to my learning plan</a> <a href="?stage={{ stage }}">Start another attempt</a></p>{% elif has_questions %}
+    <p>{{ quiz_question_count }} questions</p>
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}

@@ -18,7 +18,7 @@ from courses.models import Course
 from recommendations.services import diagnostic_reviews
 
 from .models import DiagnosticAttempt, DiagnosticQuestion
-from .publishing import approved, coverage, signature
+from .publishing import approved, coverage, signature, quiz_questions, comparison_signature
 from recommendations.plans import topic_plan
 
 
@@ -38,7 +38,7 @@ def diagnostic(request, pk):
     stage = request.GET.get("stage", "diagnostic")
     if stage not in {"diagnostic", "followup"}:
         raise Http404
-    questions = list(course.diagnostic_questions.filter(stage=stage, status="published").order_by("pk"))
+    questions = quiz_questions(course, stage)
     payload = [
         (q.pk, q.topic, q.prompt, q.option_a, q.option_b, q.option_c, q.correct)
         for q in questions
@@ -61,7 +61,7 @@ def diagnostic(request, pk):
         messages.info(request, "Follow-up quiz is awaiting lecturer review.")
         return redirect("learning_path", pk=course.pk)
 
-    if stage == "followup" and not course.diagnostic_attempts.filter(student=student,stage="diagnostic",comparison_key=signature(course)).exists():
+    if stage == "followup" and not course.diagnostic_attempts.filter(student=student,stage="diagnostic",comparison_key=comparison_signature(course)).exists():
         messages.info(request, "The quiz bank changed. Take the current diagnostic before its follow-up.")
         return redirect("diagnostic", pk=course.pk)
     if questions and request.method == "POST" and request.POST.get("quiz_version") != version:
@@ -97,7 +97,7 @@ def diagnostic(request, pk):
                     "lesson_id": question.review_lesson_id,
                 })
         first_coverage, followup_coverage = coverage(course)
-        comparison_identity = signature(course) if first_coverage and first_coverage == followup_coverage else ""
+        comparison_identity = comparison_signature(course) if first_coverage and first_coverage == followup_coverage else ""
         attempt_data = dict(
             course=course, student=student, results=results, quiz_version=version,
             stage=stage, comparison_key=(
@@ -132,7 +132,7 @@ def diagnostic(request, pk):
         "course": course, "form": form, "latest": latest, "has_questions": bool(questions),
         "safe_feedback": safe_feedback, "show_result": show_result, "attempts": attempts, "review_lessons": review_lessons, "stage": stage,
         "plan": topic_plan(student, course, through=latest.pk) if latest else topic_plan(student, course),
-        "has_followup": approved(course),
+        "has_followup": approved(course), "quiz_question_count": len(questions),
     })
 
 

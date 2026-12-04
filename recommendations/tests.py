@@ -121,7 +121,7 @@ class AdaptiveLearningTests(TestCase):
         answers={str(question.pk):question.correct for question in questions}
         self.assertEqual(self.client.post(path,{"quiz_version":version,**answers}).status_code,302)
         baseline=course.diagnostic_attempts.get(student=self.student)
-        self.assertEqual(baseline.question_count,50)
+        self.assertEqual(baseline.question_count,25)
         self.assertTrue(baseline.comparison_key)
         # Review approves this unchanged pair, including the previously recorded baseline.
         course.quiz_approval=signature(course);course.save(update_fields=["quiz_approval"])
